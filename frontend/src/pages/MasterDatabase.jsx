@@ -453,9 +453,19 @@ function NewLeadModal({ onClose, onSaved, onSavedAndCreateFile, initialPrefill }
     return existingContactId ? api.updateContact(existingContactId, payload) : api.createContact(payload);
   };
 
+  // Name and Mobile are the bare-minimum required fields (both already marked with
+  // "*" on their labels below) — neither Save option may proceed without both.
+  const validate = () => {
+    if (!form.name.trim() || !form.mobile.trim()) {
+      setDupError('Please enter both a Name and a Mobile number before saving.');
+      return false;
+    }
+    return true;
+  };
+
   const submit = async () => {
-    if (!form.name.trim()) return;
     setDupError(null);
+    if (!validate()) return;
     try {
       await saveContact();
       onSaved();
@@ -466,8 +476,8 @@ function NewLeadModal({ onClose, onSaved, onSavedAndCreateFile, initialPrefill }
   };
 
   const submitAndCreateFile = async () => {
-    if (!form.name.trim()) return;
     setDupError(null);
+    if (!validate()) return;
     try {
       const saved = await saveContact();
       onSavedAndCreateFile(saved);
@@ -891,9 +901,20 @@ function NewContactModal({ onClose, onSaved }) {
     bank_name: form.type === 'banker' ? form.bank_name || null : null,
   });
 
+  // Name and Mobile are the bare-minimum required fields — neither Save option may
+  // proceed without both. Reuses the same inline red message box as the duplicate
+  // error, so the form has one consistent place errors show up, not a browser alert.
+  const validate = () => {
+    if (!form.name.trim() || !form.mobile.trim()) {
+      setDupError('Please enter both a Name and a Mobile number before saving.');
+      return false;
+    }
+    return true;
+  };
+
   const submit = async () => {
-    if (!form.name.trim()) return;
     setDupError(null);
+    if (!validate()) return;
     try {
       await api.createContact(buildPayload());
       onSaved(form.type);
@@ -904,8 +925,8 @@ function NewContactModal({ onClose, onSaved }) {
   };
 
   const saveAndCreate = async () => {
-    if (!form.name.trim()) return;
     setDupError(null);
+    if (!validate()) return;
     let created;
     try {
       created = await api.createContact(buildPayload());
@@ -932,7 +953,33 @@ function NewContactModal({ onClose, onSaved }) {
     <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-[60]" onClick={onClose}>
       <div onClick={e => e.stopPropagation()} className="bg-white rounded-2xl p-5 w-full max-w-sm mx-4 shadow-card animate-fade-in">
         <h3 className="font-display font-semibold text-navy-900 mb-4">New Contact</h3>
-        <Field label="Name">
+        {/* Layout only, this session: Contact Type (+ Bank/NBFC when it applies) now
+            leads the form, side by side, ahead of Name — behavior unchanged either way. */}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Contact Type">
+            <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className="input">
+              <option value="lead">Lead</option>
+              <option value="connector">Connector</option>
+              <option value="banker">Banker</option>
+            </select>
+          </Field>
+          {form.type === 'banker' && (
+            <Field label="Bank / NBFC">
+              <input value={form.bank_name} onChange={e => handleBankSearch(e.target.value)} className="input" placeholder="e.g. HDFC" />
+              {bankMatches.length > 0 && (
+                <div className="border border-amber-200 bg-amber-50 rounded-lg p-2 mt-1 text-xs space-y-1">
+                  {bankMatches.map((b, i) => (
+                    <div key={i} className="flex justify-between">
+                      <span>{b}</span>
+                      <button onClick={() => { setForm(f => ({ ...f, bank_name: b })); setBankMatches([]); }} className="text-amber-700 underline">Use</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Field>
+          )}
+        </div>
+        <Field label="Name *">
           <input value={form.name} onChange={e => handleNameChange(e.target.value)} className="input" placeholder="Search all contacts or type new" />
           {matches.length > 0 && (
             <div className="border border-amber-200 bg-amber-50 rounded-lg p-2 mt-1 text-xs space-y-1">
@@ -946,32 +993,10 @@ function NewContactModal({ onClose, onSaved }) {
             </div>
           )}
         </Field>
-        <Field label="Mobile"><input value={form.mobile} onChange={e => setForm(f => ({ ...f, mobile: e.target.value }))} className="input" /></Field>
+        <Field label="Mobile *"><input value={form.mobile} onChange={e => setForm(f => ({ ...f, mobile: e.target.value }))} className="input" /></Field>
         <Field label="Mobile 2 (optional)"><input value={form.mobile_2} onChange={e => setForm(f => ({ ...f, mobile_2: e.target.value }))} className="input" /></Field>
         <Field label="Email (optional)"><input value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} className="input" /></Field>
         <Field label="Location"><input value={form.location} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} className="input" /></Field>
-        <Field label="Contact Type">
-          <select value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} className="input">
-            <option value="lead">Lead</option>
-            <option value="connector">Connector</option>
-            <option value="banker">Banker</option>
-          </select>
-        </Field>
-        {form.type === 'banker' && (
-          <Field label="Bank / NBFC">
-            <input value={form.bank_name} onChange={e => handleBankSearch(e.target.value)} className="input" placeholder="e.g. HDFC" />
-            {bankMatches.length > 0 && (
-              <div className="border border-amber-200 bg-amber-50 rounded-lg p-2 mt-1 text-xs space-y-1">
-                {bankMatches.map((b, i) => (
-                  <div key={i} className="flex justify-between">
-                    <span>{b}</span>
-                    <button onClick={() => { setForm(f => ({ ...f, bank_name: b })); setBankMatches([]); }} className="text-amber-700 underline">Use</button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Field>
-        )}
         <div className="flex justify-end flex-wrap gap-1.5 mt-4">
           <button onClick={onClose} className="btn-secondary text-[12.5px] px-3 py-2">Cancel</button>
           <button onClick={saveAndCreate} className="text-[12px] font-semibold px-3 py-2 rounded-lg text-white bg-navy-700 hover:bg-navy-900 active:scale-[0.98] transition-all whitespace-nowrap">

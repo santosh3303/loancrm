@@ -22,31 +22,28 @@ Every time you want to use the app afterward, you repeat: start backend,
 then start frontend, then open the browser link. Two terminal windows stay
 open in the background while you work.
 
-## What changed in this update (Pass 0 - duplicate-entry fixes)
+## What changed in this update (Required fields, stricter duplicate rule, New Contact layout)
 
-Three real duplicate-creating paths were found and fixed, all confirmed with live
-tests against the database (not just read from the code):
+Only these three things changed. Everything else in the app is untouched.
 
-- **The New Contact -> New Lead chain no longer creates a second record.** Previously,
-  tapping "Save & Create Lead" saved the person once, then opened New Lead pre-filled
-  with the same details - and pressing "Save Lead" there tried to save them a SECOND
-  time. If a mobile number was given, this got blocked outright (a dead end for you).
-  If no mobile was given, it silently created a duplicate. New Lead now recognizes
-  when it was opened this way and updates the same record instead of creating a new one.
-- **Referral auto-created Connectors no longer pile up.** When typing a new person's
-  name into a Lead's Reference field (without picking an existing match), the app
-  creates a Connector behind the scenes. This never collects a mobile number, so the
-  server's own duplicate check (which requires a matching mobile) couldn't catch a
-  second save with the same typed name - every save created a new "Suresh Shah" and
-  so on. This is now checked by exact name match first, so the same typed name always
-  reuses the same Connector.
-- **Old sample-data loader removed** (previous update) - replaced by the guarded
-  Reset & Load Sample Data button, confirmed not to double data on repeat use.
+- **Name and Mobile are now required** on both New Contact and New Lead. If either
+  is blank, "Save", "Save & Create Lead/Task" and "Save & Create Loan Files" all refuse
+  and show a red message inside the form instead of saving.
+- **Stricter duplicate rule: Mobile number + Role only.** Two records of the SAME
+  role (Lead, Connector or Banker) can no longer share a mobile number, no matter what
+  name is on them. Before, the name also had to match exactly, so the same number typed
+  with a slightly different name slipped through. Mobile 2 counts too (a match in
+  either field is a duplicate). The same person can still be a Lead AND a Connector
+  AND a Banker with one number, because the check only compares records of the same role.
+  The rule is enforced by the server on every create and every edit, so it applies the
+  same way in New Contact, New Lead, the Lead/Contact cards and the Lead detail page.
+  Editing a record and leaving its own number alone never flags itself.
+- **New Contact layout:** "Contact Type" (and "Bank / NBFC" when Banker is chosen) now
+  sit side by side at the very top of the form, above Name. Behavior is unchanged.
 
-**What was checked and found NOT to be a bug**: the core duplicate rule itself (same
-role + same name + an overlapping mobile) is unchanged - that is still the documented
-design, and two people who genuinely share a name with no mobile on file for either
-are correctly not flagged, by design.
+**Please note:** because the rule now looks only at the mobile number, two different
+people who genuinely share one number in the same role (for example two bankers using
+one office phone) will now be blocked. That is the trade-off of this stricter rule.
 
 ## Deploying (GitHub + Render + Turso)
 
